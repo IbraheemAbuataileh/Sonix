@@ -1,0 +1,11 @@
+# SONEX website redesign
+- [ ] Product-first homepage with three featured products and complete catalog
+- [ ] Image-rich shared design, navigation, footer and animations
+- [ ] Redesign About, Services, all product details and Contact
+- [ ] Verify routes, inquiry download, English/Arabic and responsive layouts
+- [x] Global design system, navigation, English/Arabic support
+- [x] Homepage, About, Services and solutions index
+- [x] Eight individual solution pages and illustrative previews
+- [x] Contact page and downloadable inquiry preparation
+- [ ] Inquiry delivery: blocked by unconfirmed recipient email and delivery setup
+- [x] Responsive and navigation verification
