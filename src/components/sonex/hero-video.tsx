@@ -1,66 +1,58 @@
-import { useEffect, useRef, useState } from "react";
-
-export type BackgroundVideoSource = {
-  /** Lightweight rendition for narrow screens. */
-  small: string;
-  /** Default rendition for tablets and desktops. */
-  large: string;
-  /** Still frame shown before playback and as the fallback. */
-  poster: string;
-};
+import { useEffect, useState } from "react";
+import type { Copy } from "@/lib/sonex-content";
+import { useLanguage } from "./language";
 
 /**
- * Decorative, muted, looping background video.
+ * Looping, muted video with a still poster.
  *
- * The poster is rendered on the server; the video source is only attached on the
- * client so phones get the small rendition, and nothing is downloaded at all for
- * visitors who prefer reduced motion or have Save-Data enabled. Playback pauses
- * while the video is scrolled out of view.
+ * The poster renders on the server; the video source is attached only on the client,
+ * and never for visitors who prefer reduced motion or have Save-Data enabled, so they
+ * get the still image without downloading the video. Without a poster, the video is
+ * always attached (so its first frame shows) but only autoplays when motion is allowed.
  */
-export function BackgroundVideo({
-  source,
+export function HeroVideo({
+  src,
+  poster,
+  label,
   className = "",
+  width = 1284,
+  height = 724,
 }: {
-  source: BackgroundVideoSource;
+  src: string;
+  poster?: string | undefined;
+  label: Copy;
   className?: string;
+  width?: number;
+  height?: number;
 }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [src, setSrc] = useState<string>();
+  const { t } = useLanguage();
+  const [videoSrc, setVideoSrc] = useState<string>();
+  const [play, setPlay] = useState(false);
 
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
       ?.saveData;
-    if (reduceMotion || saveData) return;
-    setSrc(window.matchMedia("(max-width: 700px)").matches ? source.small : source.large);
-  }, [source.small, source.large]);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video || !src) return;
-    video.muted = true; // React does not reliably reflect `muted` as an attribute; autoplay requires it.
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) video.play().catch(() => undefined);
-      else video.pause();
-    });
-    observer.observe(video);
-    return () => observer.disconnect();
-  }, [src]);
+    const motion = !reduceMotion && !saveData;
+    if (motion || !poster) setVideoSrc(src);
+    setPlay(motion);
+  }, [src, poster]);
 
   return (
-    <div className={`background-video ${className}`} aria-hidden="true">
+    <figure className={`art ${className}`}>
       <video
-        ref={ref}
-        src={src}
-        poster={source.poster}
-        autoPlay
+        src={videoSrc}
+        poster={poster}
+        autoPlay={play}
         muted
         loop
         playsInline
-        preload="auto"
-        disablePictureInPicture
-        tabIndex={-1}
+        preload={poster ? "none" : "metadata"}
+        aria-label={t(label)}
+        width={width}
+        height={height}
       />
-    </div>
+      <figcaption>{t(["Illustrative visual", "تصور توضيحي"])}</figcaption>
+    </figure>
   );
 }

@@ -1,44 +1,296 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ArrowRight, Check, Plus } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight, Check, Plus, Layers, UsersRound, Star, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { products, services, type Product, type Copy } from "@/lib/sonex-content";
-import { media, serviceMedia } from "@/lib/sonex-media";
+import { services, stats, type Copy } from "@/lib/sonex-content";
+import { serviceIcons } from "@/lib/sonex-media";
+import { productIcon, useProducts } from "@/lib/cms";
 import { useLanguage } from "./language";
-import { ProductVisual } from "./product-visual";
 import { Reveal } from "./reveal";
 
-export function SectionHeading({ eyebrow, title, description }: { eyebrow: Copy; title: Copy; description?: Copy }) {
+export function SectionHeading({
+  eyebrow,
+  title,
+  description,
+  center = false,
+}: {
+  eyebrow: Copy;
+  title: Copy;
+  description?: Copy;
+  center?: boolean;
+}) {
   const { t } = useLanguage();
-  return <div className="section-heading"><span className="eyebrow">{t(eyebrow)}</span><h2>{t(title)}</h2>{description && <p>{t(description)}</p>}</div>;
+  return (
+    <div className={center ? "section-heading is-center" : "section-heading"}>
+      <span className="eyebrow">{t(eyebrow)}</span>
+      <h2>{t(title)}</h2>
+      {description && <p>{t(description)}</p>}
+    </div>
+  );
 }
+
+/** Concept artwork with a visible "illustrative" label, as required for all non-product imagery. */
+export function Art({
+  src,
+  alt,
+  className = "",
+  eager = false,
+  label = true,
+}: {
+  src: string;
+  alt: Copy;
+  className?: string;
+  eager?: boolean;
+  label?: boolean;
+}) {
+  const { t } = useLanguage();
+  return (
+    <figure className={`art ${className}`}>
+      <img
+        src={src}
+        alt={t(alt)}
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
+        decoding="async"
+      />
+      {label && <figcaption>{t(["Illustrative visual", "تصور توضيحي"])}</figcaption>}
+    </figure>
+  );
+}
+
+/** Dark page header shared by the inner pages. */
+export function PageHero({
+  eyebrow,
+  title,
+  description,
+  breadcrumb,
+  art,
+  visual,
+  children,
+}: {
+  eyebrow?: Copy | undefined;
+  title: Copy;
+  description?: Copy | undefined;
+  breadcrumb?: ReactNode;
+  art?: { src: string; alt: Copy; illustrative?: boolean; icon?: boolean } | undefined;
+  /** Custom hero visual, used instead of `art`. */
+  visual?: ReactNode;
+  children?: ReactNode;
+}) {
+  const { t } = useLanguage();
+  return (
+    <section className={art || visual ? "page-hero has-art" : "page-hero"}>
+      <div className="container page-hero-inner">
+        <div className="page-hero-copy">
+          {breadcrumb && <div className="breadcrumb">{breadcrumb}</div>}
+          {eyebrow && <span className="eyebrow">{t(eyebrow)}</span>}
+          <h1>{t(title)}</h1>
+          {description && <p>{t(description)}</p>}
+          {children}
+        </div>
+        {visual}
+        {!visual && art && (
+          <Art
+            src={art.src}
+            alt={art.alt}
+            className={
+              art.icon
+                ? "page-hero-art is-icon"
+                : art.illustrative === false
+                  ? "page-hero-art is-photo"
+                  : "page-hero-art"
+            }
+            label={!art.icon && art.illustrative !== false}
+            eager
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+const statIcons = {
+  projects: Layers,
+  clients: UsersRound,
+  satisfaction: Star,
+  industries: Building2,
+};
+
+/** Company figures. Renders nothing until real values are set in `stats` (sonex-content.ts). */
+export function StatsBar() {
+  const { t } = useLanguage();
+  const items = stats.filter((s) => s.value);
+  if (!items.length) return null;
+  return (
+    <div className="container stats-wrap">
+      <dl className="stats-bar">
+        {items.map((s) => {
+          const Icon = statIcons[s.icon];
+          return (
+            <div className="stat" key={s.icon}>
+              <Icon size={30} aria-hidden="true" />
+              <div>
+                <dd>{s.value}</dd>
+                <dt>{t(s.label)}</dt>
+              </div>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
+
 export function ProjectCTA() {
   const { t } = useLanguage();
-  return <section className="project-cta"><img className="cta-image" src={media.architecture} alt="" loading="lazy" /><Reveal className="container cta-inner"><div><span className="eyebrow">{t(["YOUR NEXT BIG IDEA", "فكرتك الكبيرة القادمة"])}</span><h2>{t(["Have an Idea? Let’s Build It Together.", "لديك فكرة؟ لنحققها معاً."])}</h2><p>{t(["Whether you need custom software, an AI-powered application, a website, or a complete business platform, SONEX is ready to turn your vision into reality.", "سواء كنت تحتاج برمجيات مخصصة أو تطبيقاً ذكياً أو موقعاً أو منصة أعمال متكاملة، سونكس مستعدة لتحويل رؤيتك إلى واقع."])}</p></div><div className="cta-actions"><Button variant="brand" size="lg" asChild><Link to="/contact">{t(["Start a Project", "ابدأ مشروعك"])}<ArrowUpRight /></Link></Button><Link to="/contact" className="text-link">{t(["Contact Us", "تواصل معنا"])}<ArrowRight size={16} /></Link></div></Reveal></section>;
+  return (
+    <section className="cta-section">
+      <Reveal className="container">
+        <div className="cta-banner">
+          <div>
+            <h2>{t(["Have a Project in Mind?", "لديك مشروع في ذهنك؟"])}</h2>
+            <p>
+              {t([
+                "Let’s turn your idea into a reliable digital solution.",
+                "لنحوّل فكرتك إلى حل رقمي موثوق.",
+              ])}
+            </p>
+          </div>
+          <Button asChild variant="brand" size="lg" className="cta-button">
+            <Link to="/contact">
+              {t(["Get in Touch", "تواصل معنا"])}
+              <ArrowRight />
+            </Link>
+          </Button>
+        </div>
+      </Reveal>
+    </section>
+  );
 }
-export function Dashboard({ product, compact = false, variant = "overview" }: { product: Product; compact?: boolean; variant?: "overview" | "records" }) {
-  return <ProductVisual product={product} compact={compact} interactive={!compact} initialTab={variant === "records" ? 1 : 0} />;
-}
-export function ProductGrid({ limit }: { limit?: number }) {
-  const { t } = useLanguage();
-  return <div className="product-grid">{products.slice(0, limit).map((p, i) => <Reveal key={p.slug} className="catalog-item"><Link to="/solutions/$slug" params={{ slug: p.slug }} className={`product-card catalog-${p.slug}`}><div className="product-visual"><ProductVisual product={p} compact /></div><div className="product-card-content"><div className="catalog-label"><span className="product-category">{t(p.category)}</span><span>0{i + 1}</span></div><h3>{t(p.name)}</h3><p>{t(p.short)}</p><span className="text-link">{t(["Explore Product", "اكتشف المنتج"])}<ArrowUpRight size={17} /></span></div></Link></Reveal>)}</div>;
-}
-export function FeaturedProducts() {
-  const { t } = useLanguage();
-  return <div className="featured-products">{products.slice(0, 3).map((p, i) => <Reveal className={`featured-row feature-${p.slug} ${i % 2 ? "feature-reverse" : ""}`} key={p.slug}><div className="featured-copy"><span className={`featured-icon tone-${p.tone}`}><p.icon /></span><span className="eyebrow">{t(p.category)}</span><h3>{t(p.name)}</h3><p>{t(p.description)}</p><div className="featured-tags">{p.features.slice(0, 3).map(f => <span key={f[0]}><Check size={13} />{t(f)}</span>)}</div><Button variant="corporate" asChild><Link to="/solutions/$slug" params={{ slug: p.slug }}>{t(["Explore Product", "اكتشف المنتج"])}<ArrowUpRight /></Link></Button></div><ProductVisual product={p} interactive /></Reveal>)}</div>;
-}
+
 export function ServiceGrid() {
   const { t } = useLanguage();
-  return <div className="service-grid">{services.map((s, i) => <Reveal key={s.slug}><Link className={`service-card service-${s.slug}`} to="/services/$service" params={{ service: s.slug }}><div className="service-photo"><img src={serviceMedia[s.slug]} alt={t([`${s.name[0]} — illustrative technology visual`, `${s.name[1]} — تصور تقني توضيحي`])} loading="lazy" /><span className="service-number">0{i + 1}</span></div><div className="service-copy"><span className="service-icon"><s.icon size={23} /></span><h3>{t(s.name)}</h3><p>{t(s.description)}</p><span className="text-link">{t(["Explore Service", "اكتشف الخدمة"])}<ArrowUpRight size={16} /></span></div></Link></Reveal>)}</div>;
+  return (
+    <div className="card-grid four">
+      {services.map((s) => (
+        <Reveal key={s.slug}>
+          <Link className="solution-card" to="/services/$service" params={{ service: s.slug }}>
+            <div className="solution-card-art">
+              <img
+                src={serviceIcons[s.slug]}
+                alt=""
+                width={160}
+                height={150}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <h3>{t(s.name)}</h3>
+            <p>{t(s.description)}</p>
+            <span className="text-link">
+              {t(["Learn More", "اعرف المزيد"])}
+              <ArrowRight size={16} />
+            </span>
+          </Link>
+        </Reveal>
+      ))}
+    </div>
+  );
 }
+
+export function ProductGrid() {
+  const { t } = useLanguage();
+  const { data: products, isError, refetch } = useProducts();
+
+  if (isError) {
+    return (
+      <div className="product-grid-status" role="status">
+        <p>{t(["Products could not be loaded.", "تعذر تحميل المنتجات."])}</p>
+        <Button variant="corporate" onClick={() => refetch()}>
+          {t(["Try again", "حاول مرة أخرى"])}
+        </Button>
+      </div>
+    );
+  }
+
+  if (!products) {
+    return (
+      <div className="card-grid four" aria-busy="true">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div className="product-card is-loading" key={i} aria-hidden="true">
+            <div className="product-card-art" />
+            <span className="skeleton-line short" />
+            <span className="skeleton-line" />
+            <span className="skeleton-line" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="card-grid four">
+      {products.map((p) => {
+        const Icon = productIcon(p.icon);
+        return (
+          <Reveal key={p.slug}>
+            <Link className="product-card" to="/solutions/$slug" params={{ slug: p.slug }}>
+              <div
+                className={p.imageIllustrative ? "product-card-art" : "product-card-art is-photo"}
+              >
+                {p.image && <img src={p.image} alt="" loading="lazy" decoding="async" />}
+                <span className="product-card-icon">
+                  <Icon size={20} />
+                </span>
+              </div>
+              {p.category[0] && <span className="product-category">{t(p.category)}</span>}
+              <h3>{t(p.name)}</h3>
+              {p.short[0] && <p>{t(p.short)}</p>}
+              <span className="text-link">
+                {t(["Explore Product", "اكتشف المنتج"])}
+                <ArrowRight size={16} />
+              </span>
+            </Link>
+          </Reveal>
+        );
+      })}
+    </div>
+  );
+}
+
 export function FeatureList({ items }: { items: readonly Copy[] }) {
   const { t } = useLanguage();
-  return <div className="feature-list">{items.map(item => <div key={item[0]}><Check size={18} /><h3>{t(item)}</h3></div>)}</div>;
+  return (
+    <ul className="feature-list">
+      {items.map((item) => (
+        <li key={item[0]}>
+          <Check size={16} />
+          {t(item)}
+        </li>
+      ))}
+    </ul>
+  );
 }
+
 export function CapabilityAccordion({ items }: { items: readonly Copy[] }) {
   const { t } = useLanguage();
-  return <div className="capability-accordion">{items.map((item, i) => <details key={item[0]} open={i === 0}><summary><span className="capability-number">0{i + 1}</span><h3>{t(item)}</h3><Plus size={20} /></summary><p>{t([`Discuss your ${item[0].toLowerCase()} requirements with SONEX to explore the right approach for your organization.`, `ناقش متطلبات ${item[1]} مع سونكس لاستكشاف النهج المناسب لمؤسستك.`])}</p></details>)}</div>;
-}
-export function PageVisual({ src, alt }: { src: string; alt: Copy }) {
-  const { t } = useLanguage();
-  return <Reveal className="page-visual"><img src={src} alt={t(alt)} loading="lazy" /><span>{t(["Illustrative visual", "تصور توضيحي"])}</span></Reveal>;
+  return (
+    <div className="capability-accordion">
+      {items.map((item, i) => (
+        <details key={item[0]} open={i === 0}>
+          <summary>
+            <span className="capability-number">0{i + 1}</span>
+            <h3>{t(item)}</h3>
+            <Plus size={20} />
+          </summary>
+          <p>
+            {t([
+              `Discuss your ${item[0].toLowerCase()} requirements with Grid-tik to explore the right approach for your organization.`,
+              `ناقش متطلبات ${item[1]} مع جريد-تك لاستكشاف النهج المناسب لمؤسستك.`,
+            ])}
+          </p>
+        </details>
+      ))}
+    </div>
+  );
 }

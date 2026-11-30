@@ -1,49 +1,47 @@
-import collaboration from "@/assets/collaboration.webp.asset.json";
-import architecture from "@/assets/digital-architecture.webp.asset.json";
-import strategy from "@/assets/strategy.webp.asset.json";
-import ai from "@/assets/ai-network.webp.asset.json";
-import software from "@/assets/software-team.webp.asset.json";
-import web from "@/assets/web-experience.webp.asset.json";
-import mobile from "@/assets/mobile-experience.webp.asset.json";
-import enterprise from "@/assets/enterprise-visual.webp.asset.json";
-import workforce from "@/assets/workforce-visual.webp.asset.json";
-import maritime from "@/assets/industry-maritime.webp.asset.json";
-import logistics from "@/assets/industry-logistics.webp.asset.json";
-import education from "@/assets/industry-education.webp.asset.json";
-import corporate from "@/assets/industry-enterprise.webp.asset.json";
-import finance from "@/assets/industry-finance.webp.asset.json";
-import hr from "@/assets/industry-hr.webp.asset.json";
+/**
+ * SONEX brand artwork, served from /public/media/sonex.
+ * WebP renditions of the source PNGs in /public/imgs. All of it is illustrative
+ * concept art, not product screenshots, so pages label it as such.
+ */
+const base = "/media/sonex";
 
 export const media = {
-  collaboration: collaboration.url,
-  architecture: architecture.url,
-  strategy: strategy.url,
-  ai: ai.url,
-  software: software.url,
-  web: web.url,
-  mobile: mobile.url,
-  enterprise: enterprise.url,
-  workforce: workforce.url,
+  hero: `${base}/hero-ai-platform.webp`,
+  /** Animated hero loop (rendered on black; blended into the hero with mix-blend-mode). */
+  heroVideo: "/media/hero/sonex-ai-chip.mp4",
+  heroVideoPoster: "/media/hero/sonex-ai-chip-poster.webp",
+  /** Looping platform animation for the home "Why Grid-tik" section. */
+  whyVideo: "/media/why/sonex-technology-loop.mp4",
+  /** Animated laptop dashboard for the About page hero. */
+  aboutHero: "/media/about/neon-laptop-dashboard.gif",
+  network: `${base}/sonex-network.webp`,
+  ecosystem: `${base}/sonex-ecosystem.webp`,
+  cubeAi: `${base}/cube-ai.webp`,
+  cubeCloud: `${base}/cube-cloud.webp`,
+  cubeAnalytics: `${base}/cube-analytics.webp`,
+  cubeCircuit: `${base}/cube-circuit.webp`,
 };
+
 export const serviceMedia: Record<string, string> = {
-  programming: media.software,
-  ai: media.ai,
-  mobile: media.mobile,
-  web: media.web,
+  programming: media.cubeCircuit,
+  ai: media.cubeAi,
+  mobile: media.cubeAnalytics,
+  web: media.cubeCloud,
 };
-/**
- * Locally hosted motion assets (served from /public/media).
- * - Hero video: "Animation of futuristic devices", Mixkit (mixkit.co, item 99786), Mixkit Stock Video Free License.
- * - Lottie: "Isometric data analysis" by Abdul Latif, and "3D Hologram" by Lorelvis Estevez,
- *   both from LottieFiles under the Lottie Simple License (lottiefiles.com/page/license).
- */
-export const heroVideo = {
-  small: "/media/hero/futuristic-devices-360.mp4",
-  large: "/media/hero/futuristic-devices-720.mp4",
-  poster: "/media/hero/futuristic-devices-poster.jpg",
+
+/** Animated service icons (CSS-animated SVGs in /public/SONEX-animated-icons) for the service cards. */
+const icons = "/SONEX-animated-icons";
+export const serviceIcons: Record<string, string> = {
+  programming: `${icons}/custom-development.svg`,
+  ai: `${icons}/ai-automation.svg`,
+  mobile: `${icons}/system-integration.svg`,
+  web: `${icons}/cloud-solutions.svg`,
 };
-export const lottieMedia = {
-  dataAnalysis: "/media/lottie/isometric-data-analysis.lottie",
-  hologram: "/media/lottie/3d-hologram.lottie",
+
+/** Light versions of the service icons for dark backgrounds (the service page heroes). */
+export const serviceIconsLight: Record<string, string> = {
+  programming: `${icons}/light/custom-development.svg`,
+  ai: `${icons}/light/ai-automation.svg`,
+  mobile: `${icons}/light/system-integration.svg`,
+  web: `${icons}/light/cloud-solutions.svg`,
 };
-export const industryMedia =[maritime.url, logistics.url, education.url, corporate.url, finance.url, hr.url];

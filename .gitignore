@@ -30,3 +30,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# CMS runtime data (database and uploaded photos) - never commit or overwrite on deploy
+cms/data/*
+!cms/data/.htaccess
+cms/uploads/*
+!cms/uploads/.htaccess

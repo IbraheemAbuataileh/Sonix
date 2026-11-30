@@ -4,13 +4,12 @@ import { Download, Mail, Phone, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { metadata, services } from "@/lib/sonex-content";
 import { useLanguage } from "@/components/sonex/language";
-import { PageVisual } from "@/components/sonex/shared";
-import { media } from "@/lib/sonex-media";
+import { PageHero } from "@/components/sonex/shared";
 export const Route = createFileRoute("/contact")({
   head: () =>
     metadata(
       "Contact Us",
-      "Talk to SONEX about your next software, AI, mobile or web project. Prepare your project inquiry and discuss your requirements.",
+      "Talk to Grid-tik about your next software, AI, mobile or web project. Prepare your project inquiry and discuss your requirements.",
     ),
   component: Contact,
 });
@@ -20,29 +19,25 @@ function Contact() {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const text = `SONEX — Project Inquiry\n\nFull Name: ${String(data.get("name"))}\nEmail: ${String(data.get("email"))}\nCompany: ${String(data.get("company") || "—")}\nService: ${String(data.get("service"))}\n\nProject Description:\n${String(data.get("description"))}\n`;
+    const text = `Grid-tik — Project Inquiry\n\nFull Name: ${String(data.get("name"))}\nEmail: ${String(data.get("email"))}\nCompany: ${String(data.get("company") || "—")}\nService: ${String(data.get("service"))}\n\nProject Description:\n${String(data.get("description"))}\n`;
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "SONEX-project-inquiry.txt";
+    a.download = "Grid-tik-project-inquiry.txt";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setPrepared(true);
   }
   return (
     <>
-      <section className="page-hero">
-        <div className="container">
-          <span className="eyebrow">{t(["LET’S CONNECT", "لنتواصل"])}</span>
-          <h1>{t(["Let’s Talk About Your Next Project.", "لنتحدث عن مشروعك القادم."])}</h1>
-          <p>
-            {t([
-              "Have a project in mind? Looking for a technology partner? We’d love to hear from you.",
-              "لديك مشروع في ذهنك؟ تبحث عن شريك تقني؟ يسعدنا أن نسمع منك.",
-            ])}
-          </p>
-        </div>
-      </section>
+      <PageHero
+        eyebrow={["LET’S CONNECT", "لنتواصل"]}
+        title={["Let’s Talk About Your Next Project.", "لنتحدث عن مشروعك القادم."]}
+        description={[
+          "Have a project in mind? Looking for a technology partner? We’d love to hear from you.",
+          "لديك مشروع في ذهنك؟ تبحث عن شريك تقني؟ يسعدنا أن نسمع منك.",
+        ]}
+      />
       <section className="section">
         <div className="container contact-layout">
           <form className="contact-form" onSubmit={submit}>
@@ -112,7 +107,7 @@ function Contact() {
               ])}
             </p>
             <div className="full-width">
-              <Button variant="brand" type="submit">
+              <Button variant="brand" size="lg" type="submit">
                 <Download />
                 {t(["Download Project Inquiry", "تنزيل استفسار المشروع"])}
               </Button>
@@ -120,8 +115,8 @@ function Contact() {
             {prepared && (
               <div className="form-success full-width" role="status">
                 {t([
-                  "Your project inquiry is ready and has been downloaded. It has not been sent to SONEX.",
-                  "استفسار مشروعك جاهز وتم تنزيله. لم يتم إرساله إلى سونكس.",
+                  "Your project inquiry is ready and has been downloaded. It has not been sent to Grid-tik.",
+                  "استفسار مشروعك جاهز وتم تنزيله. لم يتم إرساله إلى جريد-تك.",
                 ])}
               </div>
             )}
@@ -136,7 +131,6 @@ function Contact() {
                 "شاركنا طموحك لنستكشف النهج التقني المناسب لأعمالك.",
               ])}
             </p>
-            <PageVisual src={media.strategy} alt={["Illustrative project planning and collaboration scene", "تصور توضيحي للتخطيط والتعاون في المشاريع"]} />
             {(
               [
                 {
@@ -152,7 +146,7 @@ function Contact() {
                 {
                   icon: MapPin,
                   name: ["Location", "الموقع"],
-                  value: ["Office location to be confirmed", "موقع المكتب قيد التأكيد"],
+                  value: ["Amman, Jordan", "عمّان، الأردن"],
                 },
               ] as const
             ).map((c) => (
