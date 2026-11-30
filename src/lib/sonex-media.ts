@@ -1,6 +1,6 @@
 /**
  * SONEX brand artwork, served from /public/media/sonex.
- * WebP renditions of the source PNGs in /public/imgs. All of it is illustrative
+ * WebP renditions of the source PNGs in /design/source-images (kept out of public so they are not deployed). All of it is illustrative
  * concept art, not product screenshots, so pages label it as such.
  */
 const base = "/media/sonex";
