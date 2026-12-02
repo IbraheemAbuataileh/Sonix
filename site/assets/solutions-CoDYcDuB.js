@@ -1,0 +1,1 @@
+import{o as e}from"./useSelector-BnRwIYQX.js";import{T as t}from"./index-B5qg2QIn.js";var n=e(),r=()=>(0,n.jsx)(t,{});export{r as component};
