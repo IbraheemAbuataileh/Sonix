@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cms": "php -S 127.0.0.1:8765 -t .",
-    "build:vps": "vite build --mode vps"
+    "build:vps": "vite build --mode vps",
+    "deploy": "node scripts/deploy.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",
