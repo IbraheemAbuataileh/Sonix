@@ -29,7 +29,7 @@ export const Route = createFileRoute("/solutions/$slug")({
   head: ({ loaderData }) =>
     metadata(
       loaderData?.title ?? "Our Products",
-      loaderData?.description || "Explore Grid-tik digital business solutions.",
+      loaderData?.description || "Explore Grid-Teck digital business solutions.",
     ),
   component: ProductPage,
 });
@@ -128,7 +128,15 @@ function ProductPage() {
             <h2 className="split-title">{t(p.short[0] ? p.short : p.name)}</h2>
           </Reveal>
           <Reveal>
-            {p.description[0] && <p className="prose">{t(p.description)}</p>}
+            {t(p.descriptionHtml) ? (
+              // HTML from the CMS editor, reduced to a tag whitelist by sanitize_html() in cms/lib.php.
+              <div
+                className="prose rich-text"
+                dangerouslySetInnerHTML={{ __html: t(p.descriptionHtml) }}
+              />
+            ) : (
+              p.description[0] && <p className="prose">{t(p.description)}</p>
+            )}
             <p className="prose">
               {t([
                 "Bring related information and activities into a focused digital workspace. Discuss your operational needs with our team to explore how this solution can fit your organization.",

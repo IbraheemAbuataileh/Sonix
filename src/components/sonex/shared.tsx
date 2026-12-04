@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { ArrowRight, Check, Plus, Layers, UsersRound, Star, Building2 } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { ArrowRight, Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { services, stats, type Copy } from "@/lib/sonex-content";
+import { services, type Copy } from "@/lib/sonex-content";
 import { serviceIcons } from "@/lib/sonex-media";
-import { productIcon, useProducts } from "@/lib/cms";
+import { canFetch, productIcon, statIcon, useProducts, useSiteSettings } from "@/lib/cms";
 import { useLanguage } from "./language";
 import { Reveal } from "./reveal";
 
@@ -109,33 +109,41 @@ export function PageHero({
   );
 }
 
-const statIcons = {
-  projects: Layers,
-  clients: UsersRound,
-  satisfaction: Star,
-  industries: Building2,
-};
-
-/** Company figures. Renders nothing until real values are set in `stats` (sonex-content.ts). */
+/**
+ * Company figures, managed in the CMS (Site content → Home page stats).
+ * Shows a same-sized placeholder while loading so the page does not jump; hides when empty.
+ */
 export function StatsBar() {
   const { t } = useLanguage();
-  const items = stats.filter((s) => s.value);
-  if (!items.length) return null;
+  const { data, isError } = useSiteSettings();
+  if (isError || (data && !data.stats.length)) return null;
+  const items = data?.stats;
+  const cols = Math.min(items?.length ?? 4, 4);
   return (
     <div className="container stats-wrap">
-      <dl className="stats-bar">
-        {items.map((s) => {
-          const Icon = statIcons[s.icon];
-          return (
-            <div className="stat" key={s.icon}>
-              <Icon size={30} aria-hidden="true" />
-              <div>
-                <dd>{s.value}</dd>
-                <dt>{t(s.label)}</dt>
+      <dl
+        className="stats-bar"
+        style={{ "--stat-cols": cols } as CSSProperties}
+        aria-busy={!items && canFetch()}
+      >
+        {items
+          ? items.map((s, i) => {
+              const Icon = statIcon(s.icon);
+              return (
+                <div className="stat" key={i}>
+                  <Icon size={30} aria-hidden="true" />
+                  <div>
+                    <dd>{s.value}</dd>
+                    <dt>{t(s.label)}</dt>
+                  </div>
+                </div>
+              );
+            })
+          : Array.from({ length: 4 }, (_, i) => (
+              <div className="stat is-loading" key={i} aria-hidden="true">
+                <span className="skeleton-line tall" />
               </div>
-            </div>
-          );
-        })}
+            ))}
       </dl>
     </div>
   );
@@ -285,7 +293,7 @@ export function CapabilityAccordion({ items }: { items: readonly Copy[] }) {
           </summary>
           <p>
             {t([
-              `Discuss your ${item[0].toLowerCase()} requirements with Grid-tik to explore the right approach for your organization.`,
+              `Discuss your ${item[0].toLowerCase()} requirements with Grid-Teck to explore the right approach for your organization.`,
               `ناقش متطلبات ${item[1]} مع جريد-تك لاستكشاف النهج المناسب لمؤسستك.`,
             ])}
           </p>

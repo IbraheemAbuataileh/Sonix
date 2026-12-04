@@ -1,6 +1,6 @@
 <?php
 /**
- * Grid-tik CMS core: SQLite database, schema, seed data, auth and image uploads.
+ * Grid-Teck CMS core: SQLite database, schema, seed data, auth and image uploads.
  * Plain PHP 8.1+ with pdo_sqlite; no Composer dependencies, runs on shared hosting.
  */
 
@@ -28,6 +28,29 @@ const PRODUCT_ICONS = [
     'contact' => 'Contact card (HR)',
     'cart' => 'Cart (procurement / commerce)',
     'box' => 'Box (generic)',
+];
+/** Icon keys for the home page stats bar (see statIcons in src/lib/cms.ts). */
+const STAT_ICONS = [
+    'projects' => 'Layers (projects)',
+    'clients' => 'Users (clients)',
+    'satisfaction' => 'Star (satisfaction)',
+    'industries' => 'Building (industries)',
+    'years' => 'Clock (years)',
+    'awards' => 'Award (awards)',
+    'countries' => 'Globe (countries)',
+    'support' => 'Headset (support)',
+];
+/** Editable site text, with the values the site launched with. */
+const SETTING_DEFAULTS = [
+    'contact_heading_en' => 'Good things start with a conversation.',
+    'contact_heading_ar' => 'الأشياء الرائعة تبدأ بمحادثة.',
+    'contact_intro_en' => 'Share your ambition. We’ll explore the right technology approach for your business.',
+    'contact_intro_ar' => 'شاركنا طموحك لنستكشف النهج التقني المناسب لأعمالك.',
+    'contact_email' => '',
+    'contact_phone' => '',
+    'contact_location_en' => 'Amman, Jordan',
+    'contact_location_ar' => 'عمّان، الأردن',
+    'stats' => '[{"value":"500+","label":["Projects Delivered","مشروع منجز"],"icon":"projects"},{"value":"50+","label":["Enterprise Clients","عميل مؤسسي"],"icon":"clients"},{"value":"98%","label":["Client Satisfaction","رضا العملاء"],"icon":"satisfaction"},{"value":"10+","label":["Industries Served","قطاع نخدمه"],"icon":"industries"}]',
 ];
 
 function db(): PDO
@@ -89,7 +112,29 @@ function migrate(PDO $pdo): void
             sort_order INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS product_images_product ON product_images(product_id, sort_order);
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            company TEXT NOT NULL DEFAULT '',
+            service TEXT NOT NULL DEFAULT '',
+            message TEXT NOT NULL,
+            language TEXT NOT NULL DEFAULT 'en',
+            ip_hash TEXT NOT NULL DEFAULT '',
+            is_read INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS messages_ip ON messages(ip_hash, created_at);
     SQL);
+    // Missing settings get their defaults; values the admin already saved are kept.
+    $add = $pdo->prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+    foreach (SETTING_DEFAULTS + ['ip_salt' => bin2hex(random_bytes(16))] as $key => $value) {
+        $add->execute([$key, $value]);
+    }
 }
 
 /** The eight launch products, with the site's concept artwork as their main image. */
@@ -127,7 +172,9 @@ function product_to_public(array $p, array $images = []): array
         'name' => [$p['name_en'], $p['name_ar']],
         'short' => [$p['short_en'], $p['short_ar']],
         'category' => [$p['category_en'], $p['category_ar']],
-        'description' => [$p['description_en'], $p['description_ar']],
+        // Plain text for the page header and meta tags; sanitized HTML for the overview.
+        'description' => [html_to_text($p['description_en']), html_to_text($p['description_ar'])],
+        'descriptionHtml' => [sanitize_html($p['description_en']), sanitize_html($p['description_ar'])],
         'features' => json_decode($p['features'], true) ?: [],
         'icon' => $p['icon'],
         'image' => $p['main_image'] ? public_url($p['main_image']) : null,
@@ -164,6 +211,177 @@ function cms_base_url(): string
         $dir = dirname($dir);
     }
     return rtrim($dir, '/');
+}
+
+/* ---------- settings ---------- */
+
+function settings(): array
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = db()->query('SELECT key, value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR) + SETTING_DEFAULTS;
+    }
+    return $cache;
+}
+
+function save_settings(array $values): void
+{
+    $stmt = db()->prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    foreach ($values as $key => $value) {
+        $stmt->execute([$key, $value]);
+    }
+}
+
+/** Stats rows as saved: [['value' => '500+', 'label' => [en, ar], 'icon' => 'projects'], ...]. */
+function stats_rows(): array
+{
+    $rows = json_decode(settings()['stats'] ?? '[]', true);
+    return is_array($rows) ? $rows : [];
+}
+
+/** Public JSON shape for the contact page details and the home stats bar. */
+function settings_to_public(): array
+{
+    $s = settings();
+    $pair = fn (string $k) => trim($s[$k . '_en']) === '' && trim($s[$k . '_ar']) === ''
+        ? null : [$s[$k . '_en'], $s[$k . '_ar'] !== '' ? $s[$k . '_ar'] : $s[$k . '_en']];
+    return [
+        'contact' => [
+            'heading' => $pair('contact_heading'),
+            'intro' => $pair('contact_intro'),
+            'email' => trim($s['contact_email']) ?: null,
+            'phone' => trim($s['contact_phone']) ?: null,
+            'location' => $pair('contact_location'),
+        ],
+        'stats' => array_values(array_filter(stats_rows(), fn ($r) => trim((string) ($r['value'] ?? '')) !== '')),
+    ];
+}
+
+/* ---------- rich text ---------- */
+
+/** Tags the product description editor may produce; anything else is unwrapped or dropped. */
+const RICH_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'blockquote', 'a'];
+/** Tags removed together with their content. */
+const RICH_DROP = ['script', 'style', 'iframe', 'frame', 'object', 'embed', 'template', 'svg', 'math', 'noscript', 'textarea', 'select', 'button', 'input', 'form', 'head', 'title', 'meta', 'link', 'img', 'video', 'audio'];
+
+/** Wraps plain text (old descriptions) in paragraphs. */
+function text_to_html(string $text): string
+{
+    $paras = preg_split('/\R\s*\R/u', trim($text)) ?: [];
+    return implode('', array_map(fn ($p) => '<p>' . nl2br(e(trim($p)), false) . '</p>', array_filter($paras, fn ($p) => trim($p) !== '')));
+}
+
+/**
+ * Reduces editor HTML to a small whitelist: no attributes except a safe href on links.
+ * Runs on save and again on output, so stored HTML is never trusted as-is.
+ */
+function sanitize_html(string $html): string
+{
+    $html = trim($html);
+    if ($html === '') {
+        return '';
+    }
+    if (!preg_match('/<[a-z!\/]/i', $html)) {
+        return text_to_html($html);
+    }
+    if (!class_exists(DOMDocument::class)) {
+        return text_to_html(html_to_text($html));
+    }
+    $doc = new DOMDocument();
+    $prev = libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="UTF-8"><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev);
+    $root = $doc->getElementsByTagName('div')->item(0);
+    if (!$root) {
+        return '';
+    }
+    clean_rich_node($root);
+    $out = '';
+    foreach ($root->childNodes as $child) {
+        $out .= $doc->saveHTML($child);
+    }
+    $out = str_replace(['&nbsp;', "\u{00A0}"], ' ', $out);
+    // Editors leave empty paragraphs at the end; they only add space.
+    $out = preg_replace('#(\s*<p>(\s|<br>)*</p>)+\s*$#', '', $out) ?? $out;
+    return trim(html_to_text($out)) === '' ? '' : trim($out);
+}
+
+function clean_rich_node(DOMNode $node): void
+{
+    foreach (iterator_to_array($node->childNodes) as $child) {
+        if ($child instanceof DOMText) {
+            continue;
+        }
+        if (!$child instanceof DOMElement) {
+            $node->removeChild($child);
+            continue;
+        }
+        $tag = strtolower($child->tagName);
+        if (in_array($tag, RICH_DROP, true)) {
+            $node->removeChild($child);
+            continue;
+        }
+        // Block wrappers become paragraphs and h1 becomes h2 (the page already has an h1).
+        $rename = ['div' => 'p', 'h1' => 'h2', 'h5' => 'h4', 'h6' => 'h4'][$tag] ?? null;
+        if ($rename) {
+            $new = $child->ownerDocument->createElement($rename);
+            while ($child->firstChild) {
+                $new->appendChild($child->firstChild);
+            }
+            $node->replaceChild($new, $child);
+            $child = $new;
+            $tag = $rename;
+        }
+        clean_rich_node($child);
+        if (!in_array($tag, RICH_TAGS, true)) {
+            while ($child->firstChild) {
+                $node->insertBefore($child->firstChild, $child);
+            }
+            $node->removeChild($child);
+            continue;
+        }
+        $href = $tag === 'a' ? trim($child->getAttribute('href')) : '';
+        foreach (iterator_to_array($child->attributes) as $attr) {
+            $child->removeAttribute($attr->name);
+        }
+        if ($tag === 'a') {
+            if (preg_match('#^(https?://|mailto:|tel:|/(?!/))#i', $href)) {
+                $child->setAttribute('href', $href);
+                if (preg_match('#^https?://#i', $href)) {
+                    $child->setAttribute('target', '_blank');
+                    $child->setAttribute('rel', 'noopener noreferrer');
+                }
+            } else {
+                while ($child->firstChild) {
+                    $node->insertBefore($child->firstChild, $child);
+                }
+                $node->removeChild($child);
+            }
+        }
+    }
+}
+
+/** Readable plain text from description HTML (or plain text), for meta tags and headers. */
+function html_to_text(string $html): string
+{
+    $html = preg_replace('#<(script|style)\b.*?</\1\s*>#is', ' ', $html) ?? $html;
+    $html = preg_replace('#<(br|/p|/li|/h[1-6]|/blockquote|/div)\b[^>]*>#i', ' ', $html) ?? $html;
+    $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+}
+
+/* ---------- contact messages ---------- */
+
+function unread_message_count(): int
+{
+    return (int) db()->query('SELECT COUNT(*) FROM messages WHERE is_read = 0')->fetchColumn();
+}
+
+/** Visitor IP, hashed with a per-install salt: enough to rate-limit, without storing the address. */
+function client_ip_hash(): string
+{
+    return hash('sha256', (settings()['ip_salt'] ?? '') . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
 }
 
 /* ---------- uploads ---------- */

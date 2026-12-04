@@ -1,33 +1,70 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Download, Mail, Phone, MapPin } from "lucide-react";
+import { Send, Mail, Phone, MapPin, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { metadata, services } from "@/lib/sonex-content";
+import { metadata, services, type Copy } from "@/lib/sonex-content";
+import { ContactError, canFetch, sendContactMessage, useSiteSettings } from "@/lib/cms";
 import { useLanguage } from "@/components/sonex/language";
 import { PageHero } from "@/components/sonex/shared";
+
 export const Route = createFileRoute("/contact")({
   head: () =>
     metadata(
       "Contact Us",
-      "Talk to Grid-tik about your next software, AI, mobile or web project. Prepare your project inquiry and discuss your requirements.",
+      "Talk to Grid-Teck about your next software, AI, mobile or web project. Send your project inquiry and discuss your requirements.",
     ),
   component: Contact,
 });
+
+type Status =
+  | { state: "idle" | "sending" | "sent" }
+  | { state: "error"; kind: ContactError["kind"]; fields: string[] };
+
+const errorText: Record<ContactError["kind"], Copy> = {
+  invalid: [
+    "Please check the highlighted fields and try again.",
+    "يرجى مراجعة الحقول المحددة والمحاولة مجدداً.",
+  ],
+  "rate-limited": [
+    "You have sent several messages in a short time. Please try again later.",
+    "لقد أرسلت عدة رسائل خلال وقت قصير. يرجى المحاولة لاحقاً.",
+  ],
+  failed: [
+    "Your message could not be sent. Please check your connection and try again.",
+    "تعذر إرسال رسالتك. يرجى التحقق من الاتصال والمحاولة مجدداً.",
+  ],
+};
+
 function Contact() {
-  const { t } = useLanguage();
-  const [prepared, setPrepared] = useState(false);
-  function submit(e: FormEvent<HTMLFormElement>) {
+  const { t, language } = useLanguage();
+  const [status, setStatus] = useState<Status>({ state: "idle" });
+  const invalid = (field: string) =>
+    status.state === "error" && status.fields.includes(field) ? true : undefined;
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const text = `Grid-tik — Project Inquiry\n\nFull Name: ${String(data.get("name"))}\nEmail: ${String(data.get("email"))}\nCompany: ${String(data.get("company") || "—")}\nService: ${String(data.get("service"))}\n\nProject Description:\n${String(data.get("description"))}\n`;
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "Grid-tik-project-inquiry.txt";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setPrepared(true);
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const field = (name: string) => String(data.get(name) ?? "").trim();
+    setStatus({ state: "sending" });
+    try {
+      await sendContactMessage({
+        name: field("name"),
+        email: field("email"),
+        company: field("company"),
+        service: field("service"),
+        message: field("description"),
+        language,
+        website: field("website"),
+      });
+      form.reset();
+      setStatus({ state: "sent" });
+    } catch (err) {
+      const error = err instanceof ContactError ? err : new ContactError("failed");
+      setStatus({ state: "error", kind: error.kind, fields: error.fields });
+    }
   }
+
   return (
     <>
       <PageHero
@@ -48,6 +85,8 @@ function Contact() {
                 name="name"
                 autoComplete="name"
                 required
+                maxLength={120}
+                aria-invalid={invalid("name")}
                 placeholder={t(["Your full name", "اسمك الكامل"])}
               />
             </div>
@@ -59,6 +98,8 @@ function Contact() {
                 type="email"
                 autoComplete="email"
                 required
+                maxLength={200}
+                aria-invalid={invalid("email")}
                 placeholder="you@company.com"
               />
             </div>
@@ -70,12 +111,20 @@ function Contact() {
                 id="company"
                 name="company"
                 autoComplete="organization"
+                maxLength={160}
+                aria-invalid={invalid("company")}
                 placeholder={t(["Your company", "شركتك"])}
               />
             </div>
             <div className="form-field">
               <label htmlFor="service">{t(["Service Required", "الخدمة المطلوبة"])} *</label>
-              <select id="service" name="service" required defaultValue="">
+              <select
+                id="service"
+                name="service"
+                required
+                defaultValue=""
+                aria-invalid={invalid("service")}
+              >
                 <option value="" disabled>
                   {t(["Select a service", "اختر خدمة"])}
                 </option>
@@ -94,73 +143,105 @@ function Contact() {
                 name="description"
                 id="description"
                 required
+                maxLength={5000}
+                aria-invalid={invalid("message")}
                 placeholder={t([
                   "Tell us about your idea, goals, and what you’d like to build…",
                   "أخبرنا عن فكرتك وأهدافك وما ترغب في بنائه…",
                 ])}
               />
             </div>
-            <p className="form-note full-width">
-              {t([
-                "Inquiry delivery is not configured yet. You can download your project brief; no information is sent or stored.",
-                "لم يتم إعداد إرسال الاستفسارات بعد. يمكنك تنزيل وصف مشروعك؛ لا تُرسل أو تُحفظ أي معلومات.",
-              ])}
-            </p>
+            {/* Honeypot: hidden from people and assistive tech; bots that fill it are ignored. */}
+            <div className="form-trap" aria-hidden="true">
+              <label htmlFor="website">Website</label>
+              <input id="website" name="website" tabIndex={-1} autoComplete="off" />
+            </div>
             <div className="full-width">
-              <Button variant="brand" size="lg" type="submit">
-                <Download />
-                {t(["Download Project Inquiry", "تنزيل استفسار المشروع"])}
+              <Button variant="brand" size="lg" type="submit" disabled={status.state === "sending"}>
+                <Send />
+                {status.state === "sending"
+                  ? t(["Sending…", "جارٍ الإرسال…"])
+                  : t(["Send Message", "إرسال الرسالة"])}
               </Button>
             </div>
-            {prepared && (
-              <div className="form-success full-width" role="status">
-                {t([
-                  "Your project inquiry is ready and has been downloaded. It has not been sent to Grid-tik.",
-                  "استفسار مشروعك جاهز وتم تنزيله. لم يتم إرساله إلى جريد-تك.",
-                ])}
-              </div>
-            )}
-          </form>
-          <aside className="contact-aside">
-            <h2>
-              {t(["Good things start with a conversation.", "الأشياء الرائعة تبدأ بمحادثة."])}
-            </h2>
-            <p>
-              {t([
-                "Share your ambition. We’ll explore the right technology approach for your business.",
-                "شاركنا طموحك لنستكشف النهج التقني المناسب لأعمالك.",
-              ])}
-            </p>
-            {(
-              [
-                {
-                  icon: Mail,
-                  name: ["Email", "البريد الإلكتروني"],
-                  value: ["Email address to be confirmed", "عنوان البريد قيد التأكيد"],
-                },
-                {
-                  icon: Phone,
-                  name: ["Phone", "الهاتف"],
-                  value: ["Phone number to be confirmed", "رقم الهاتف قيد التأكيد"],
-                },
-                {
-                  icon: MapPin,
-                  name: ["Location", "الموقع"],
-                  value: ["Amman, Jordan", "عمّان، الأردن"],
-                },
-              ] as const
-            ).map((c) => (
-              <div className="contact-info" key={c.name[0]}>
-                <c.icon size={19} />
-                <div>
-                  <h3>{t(c.name)}</h3>
-                  <p>{t(c.value)}</p>
+            <div className="full-width" role="status" aria-live="polite">
+              {status.state === "sent" && (
+                <div className="form-success">
+                  {t([
+                    "Thank you. Your message has been sent and our team will get back to you soon.",
+                    "شكراً لك. تم إرسال رسالتك وسيتواصل معك فريقنا قريباً.",
+                  ])}
                 </div>
-              </div>
-            ))}
-          </aside>
+              )}
+              {status.state === "error" && (
+                <div className="form-error">{t(errorText[status.kind])}</div>
+              )}
+            </div>
+          </form>
+          <ContactDetails />
         </div>
       </section>
     </>
+  );
+}
+
+/** Heading, intro and contact lines, managed in the CMS (Site content → Contact page). */
+function ContactDetails() {
+  const { t } = useLanguage();
+  const { data, isError } = useSiteSettings();
+  const contact = data?.contact;
+  const lines: { icon: LucideIcon; name: Copy; value: Copy; href?: string }[] = [];
+  if (contact?.email)
+    lines.push({
+      icon: Mail,
+      name: ["Email", "البريد الإلكتروني"],
+      value: [contact.email, contact.email],
+      href: `mailto:${contact.email}`,
+    });
+  if (contact?.phone)
+    lines.push({
+      icon: Phone,
+      name: ["Phone", "الهاتف"],
+      value: [contact.phone, contact.phone],
+      href: `tel:${contact.phone.replace(/[^\d+]/g, "")}`,
+    });
+  if (contact?.location)
+    lines.push({ icon: MapPin, name: ["Location", "الموقع"], value: contact.location });
+
+  if (!contact) {
+    return (
+      <aside className="contact-aside" aria-busy={!isError && canFetch()}>
+        {!isError && (
+          <>
+            <span className="skeleton-line tall" />
+            <span className="skeleton-line" />
+            <span className="skeleton-line short" />
+          </>
+        )}
+      </aside>
+    );
+  }
+  return (
+    <aside className="contact-aside">
+      {contact.heading && <h2>{t(contact.heading)}</h2>}
+      {contact.intro && <p>{t(contact.intro)}</p>}
+      {lines.map((c) => (
+        <div className="contact-info" key={c.name[0]}>
+          <c.icon size={19} />
+          <div>
+            <h3>{t(c.name)}</h3>
+            <p>
+              {c.href ? (
+                <a href={c.href} dir="ltr">
+                  {t(c.value)}
+                </a>
+              ) : (
+                t(c.value)
+              )}
+            </p>
+          </div>
+        </div>
+      ))}
+    </aside>
   );
 }

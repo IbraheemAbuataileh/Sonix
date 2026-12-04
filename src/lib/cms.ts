@@ -1,16 +1,24 @@
 /**
- * Products come from the PHP CMS (cms/api.php), managed in the admin at /cms/admin/.
+ * Products, site settings (contact details, home stats) and contact form messages go through
+ * the PHP CMS (cms/api.php), managed in the admin at /cms/admin/.
  * Icons are stored as keys and resolved to components here, so query data stays serializable.
  */
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
+  Award,
   Box,
+  Building2,
   ChartNoAxesCombined,
+  Clock,
   ContactRound,
+  Globe2,
   GraduationCap,
+  Headset,
+  Layers,
   Layers3,
   ShieldCheck,
   ShoppingCart,
+  Star,
   Truck,
   UsersRound,
   type LucideIcon,
@@ -22,12 +30,39 @@ export type Product = {
   name: Copy;
   short: Copy;
   category: Copy;
+  /** Plain text, for the page header and meta tags. */
   description: Copy;
+  /** Sanitized HTML from the CMS editor (empty string when there is none). */
+  descriptionHtml: Copy;
   features: Copy[];
   icon: string;
   image: string | null;
   imageIllustrative: boolean;
   gallery: string[];
+};
+
+export type Stat = { value: string; label: Copy; icon: string };
+
+export type SiteSettings = {
+  contact: {
+    heading: Copy | null;
+    intro: Copy | null;
+    email: string | null;
+    phone: string | null;
+    location: Copy | null;
+  };
+  stats: Stat[];
+};
+
+export type ContactMessage = {
+  name: string;
+  email: string;
+  company: string;
+  service: string;
+  message: string;
+  language: "en" | "ar";
+  /** Honeypot: hidden from people, so only bots fill it. */
+  website: string;
 };
 
 /** Base URL of the CMS folder. Override with VITE_CMS_URL (e.g. https://example.com/cms). */
@@ -68,6 +103,46 @@ export const productQuery = (slug: string) =>
     retry: (count, error) => !(error instanceof ProductNotFoundError) && count < 2,
   });
 
+export const settingsQuery = queryOptions({
+  queryKey: ["settings"],
+  queryFn: () => getJson<SiteSettings>("resource=settings"),
+  staleTime: 60_000,
+});
+
+export function useSiteSettings() {
+  return useQuery({ ...settingsQuery, enabled: canFetch() });
+}
+
+export class ContactError extends Error {
+  constructor(
+    readonly kind: "invalid" | "rate-limited" | "failed",
+    readonly fields: string[] = [],
+  ) {
+    super(kind);
+  }
+}
+
+/** Stores a contact form message in the CMS, where it appears under Messages in the admin. */
+export async function sendContactMessage(message: ContactMessage): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${CMS_URL}/api.php?resource=contact`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(message),
+    });
+  } catch {
+    throw new ContactError("failed");
+  }
+  if (res.ok) return;
+  if (res.status === 429) throw new ContactError("rate-limited");
+  if (res.status === 422) {
+    const body = (await res.json().catch(() => ({}))) as { fields?: string[] };
+    throw new ContactError("invalid", body.fields ?? []);
+  }
+  throw new ContactError("failed");
+}
+
 export function useProducts() {
   return useQuery({ ...productsQuery, enabled: canFetch() });
 }
@@ -88,4 +163,20 @@ const productIcons: Record<string, LucideIcon> = {
 
 export function productIcon(key: string): LucideIcon {
   return productIcons[key] ?? Box;
+}
+
+/** Keys match STAT_ICONS in cms/lib.php. */
+const statIcons: Record<string, LucideIcon> = {
+  projects: Layers,
+  clients: UsersRound,
+  satisfaction: Star,
+  industries: Building2,
+  years: Clock,
+  awards: Award,
+  countries: Globe2,
+  support: Headset,
+};
+
+export function statIcon(key: string): LucideIcon {
+  return statIcons[key] ?? Layers;
 }

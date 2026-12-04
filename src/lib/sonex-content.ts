@@ -83,27 +83,12 @@ export const nav = [
   { to: "/solutions", label: ["Products", "منتجاتنا"], menu: "products" },
   { to: "/contact", label: ["Contact", "تواصل معنا"] },
 ] as const;
-/**
- * Company figures for the home page stats bar.
- * PLACEHOLDER values for now; these are meant to move to a backend-managed source.
- * An entry whose value is null is not rendered; the bar hides when all are null.
- */
-export const stats: readonly {
-  value: string | null;
-  label: Copy;
-  icon: "projects" | "clients" | "satisfaction" | "industries";
-}[] = [
-  { value: "500+", label: ["Projects Delivered", "مشروع منجز"], icon: "projects" },
-  { value: "50+", label: ["Enterprise Clients", "عميل مؤسسي"], icon: "clients" },
-  { value: "98%", label: ["Client Satisfaction", "رضا العملاء"], icon: "satisfaction" },
-  { value: "10+", label: ["Industries Served", "قطاع نخدمه"], icon: "industries" },
-];
 export function metadata(title: string, description: string) {
   return {
     meta: [
-      { title: `${title} | Grid-tik` },
+      { title: `${title} | Grid-Teck` },
       { name: "description", content: description },
-      { property: "og:title", content: `${title} | Grid-tik` },
+      { property: "og:title", content: `${title} | Grid-Teck` },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -8,13 +8,14 @@ import { LanguageProvider, useLanguage } from "./language";
 
 export function Logo() {
   return (
-    <Link to="/" className="brand" aria-label="Grid-tik home">
-      <span className="brand-symbol" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </span>
-      <span className="brand-word">Grid-tik</span>
+    <Link to="/" className="brand" aria-label="Grid-Teck home">
+      <img
+        className="brand-logo"
+        src="/logos/grid-teck-dark.png"
+        alt="Grid-Teck"
+        width={1359}
+        height={372}
+      />
     </Link>
   );
 }
@@ -162,7 +163,8 @@ function Footer() {
       </div>
       <div className="container footer-bottom">
         <span>
-          © {new Date().getFullYear()} Grid-tik. {t(["All rights reserved.", "جميع الحقوق محفوظة."])}
+          © {new Date().getFullYear()} Grid-Teck.{" "}
+          {t(["All rights reserved.", "جميع الحقوق محفوظة."])}
         </span>
         <LanguageToggle />
       </div>

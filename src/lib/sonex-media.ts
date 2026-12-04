@@ -10,7 +10,7 @@ export const media = {
   /** Animated hero loop (rendered on black; blended into the hero with mix-blend-mode). */
   heroVideo: "/media/hero/sonex-ai-chip.mp4",
   heroVideoPoster: "/media/hero/sonex-ai-chip-poster.webp",
-  /** Looping platform animation for the home "Why Grid-tik" section. */
+  /** Looping platform animation for the home "Why Grid-Teck" section. */
   whyVideo: "/media/why/sonex-technology-loop.mp4",
   /** Animated laptop dashboard for the About page hero. */
   aboutHero: "/media/about/neon-laptop-dashboard.gif",

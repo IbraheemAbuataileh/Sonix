@@ -1,6 +1,6 @@
-# Grid-tik Website
+# Grid-Teck Website
 
-Bilingual (EN/AR) marketing website for Grid-tik technology solutions.
+Bilingual (EN/AR) marketing website for Grid-Teck technology solutions.
 
 ## Development
 

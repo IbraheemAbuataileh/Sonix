@@ -1,6 +1,7 @@
 <?php
 /**
- * Grid-tik admin: manage products (title, descriptions, main photo, gallery photos).
+ * Grid-Teck admin: products (text, rich descriptions, photos), contact form messages,
+ * and site content (contact page details, home page stats).
  * The first visit creates the admin account; after that it requires a login.
  */
 
@@ -159,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action) {
                     'name_en' => $f('name_en'), 'name_ar' => $f('name_ar'),
                     'short_en' => $f('short_en'), 'short_ar' => $f('short_ar'),
                     'category_en' => $f('category_en'), 'category_ar' => $f('category_ar'),
-                    'description_en' => $f('description_en'), 'description_ar' => $f('description_ar'),
+                    'description_en' => sanitize_html($f('description_en')), 'description_ar' => sanitize_html($f('description_ar')),
                     'features' => json_encode(parse_features((string) ($_POST['features'] ?? '')), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                     'icon' => $icon,
                     'sort_order' => (int) ($_POST['sort_order'] ?? 0),
@@ -236,6 +237,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action) {
             flash('Product "' . $product['name_en'] . '" deleted.');
         }
         redirect();
+    } elseif ($action === 'delete_message') {
+        db()->prepare('DELETE FROM messages WHERE id = ?')->execute([(int) ($_POST['id'] ?? 0)]);
+        flash('Message deleted.');
+        redirect('messages=1');
+    } elseif ($action === 'mark_unread') {
+        db()->prepare('UPDATE messages SET is_read = 0 WHERE id = ?')->execute([(int) ($_POST['id'] ?? 0)]);
+        flash('Message marked as unread.');
+        redirect('messages=1');
+    } elseif ($action === 'save_content') {
+        $f = fn (string $k) => trim((string) ($_POST[$k] ?? ''));
+        $values = [];
+        foreach (array_keys(SETTING_DEFAULTS) as $key) {
+            if ($key !== 'stats') {
+                $values[$key] = $f($key);
+            }
+        }
+        $stats = [];
+        foreach ((array) ($_POST['stats'] ?? []) as $row) {
+            $row = array_map(fn ($v) => trim((string) $v), (array) $row);
+            $value = $row['value'] ?? '';
+            $en = $row['label_en'] ?? '';
+            $ar = $row['label_ar'] ?? '';
+            if ($value === '' && $en === '' && $ar === '') {
+                continue;
+            }
+            $icon = array_key_exists($row['icon'] ?? '', STAT_ICONS) ? $row['icon'] : 'projects';
+            $stats[] = ['value' => $value, 'label' => [$en, $ar !== '' ? $ar : $en], 'icon' => $icon];
+        }
+        $texts = array_values($values);
+        foreach ($stats as $r) {
+            array_push($texts, $r['value'], ...$r['label']);
+        }
+        $badText = array_filter($texts, fn ($v) => !mb_check_encoding($v, 'UTF-8') || mb_strlen($v) > 500);
+
+        if ($badText) {
+            $error = 'Some text was too long or not valid UTF-8. Please check it and save again.';
+        } elseif ($values['contact_email'] !== '' && !filter_var($values['contact_email'], FILTER_VALIDATE_EMAIL)) {
+            $error = 'The contact email address is not valid.';
+        } elseif (count($stats) > 8) {
+            $error = 'The stats bar can show at most 8 figures.';
+        } else {
+            $values['stats'] = json_encode($stats, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            save_settings($values);
+            flash('Site content saved.');
+            redirect('content=1');
+        }
     }
 }
 
@@ -244,7 +291,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action) {
 $admin = current_admin();
 $view = !$admin ? (admin_count() === 0 ? 'setup' : 'login')
     : (isset($_GET['edit']) || isset($_GET['new']) || $action === 'save' ? 'edit'
-    : (isset($_GET['account']) || $action === 'password' ? 'account' : 'list'));
+    : (isset($_GET['account']) || $action === 'password' ? 'account'
+    : (isset($_GET['content']) || $action === 'save_content' ? 'content'
+    : (isset($_GET['message']) ? 'message'
+    : (isset($_GET['messages']) ? 'messages' : 'list')))));
+if ($view === 'message') {
+    // Opening a message marks it read (before the unread count in the header is taken).
+    db()->prepare('UPDATE messages SET is_read = 1 WHERE id = ?')->execute([(int) $_GET['message']]);
+}
+$unread = $admin ? unread_message_count() : 0;
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
@@ -263,7 +318,7 @@ function field_value(?array $product, string $key): string
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Grid-tik Admin</title>
+<title>Grid-Teck Admin</title>
 <style>
   :root { --brand:#1557ff; --ink:#0b1530; --muted:#5b6782; --line:#dfe4ef; --bg:#f4f6fb; --danger:#d42a2a; --ok:#11804b; }
   * { box-sizing: border-box; }
@@ -281,7 +336,7 @@ function field_value(?array $product, string $key): string
   .narrow { max-width:420px; margin:60px auto; }
   label { display:block; font-weight:600; font-size:13px; margin:0 0 4px; }
   .hint { color:var(--muted); font-size:12.5px; font-weight:400; }
-  input[type=text], input[type=password], input[type=number], textarea, select {
+  input[type=text], input[type=email], input[type=password], input[type=number], textarea, select {
     width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
   textarea { min-height:96px; resize:vertical; }
   input:focus, textarea:focus, select:focus { outline:2px solid var(--brand); outline-offset:-1px; }
@@ -311,16 +366,36 @@ function field_value(?array $product, string $key): string
   .main-preview { width:260px; max-width:100%; border-radius:10px; border:1px solid var(--line); display:block; margin-bottom:8px; }
   .check { display:flex; gap:8px; align-items:center; font-weight:500; font-size:14px; margin:6px 0; }
   .check input { width:auto; }
-  @media (max-width: 720px) { .grid2 { grid-template-columns:1fr; } .hide-sm { display:none; } }
+  .count { display:inline-block; min-width:20px; padding:0 6px; border-radius:99px; background:var(--brand); color:#fff; font-size:12px; text-align:center; }
+  tr.unread td { font-weight:600; }
+  tr.unread td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+  .excerpt { color:var(--muted); font-weight:400; font-size:13px; }
+  .msg-body { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font:inherit; }
+  dl.meta { display:grid; grid-template-columns:max-content 1fr; gap:6px 18px; margin:0 0 18px; }
+  dl.meta dt { color:var(--muted); font-size:13px; }
+  dl.meta dd { margin:0; overflow-wrap:anywhere; }
+  .pager { display:flex; gap:10px; justify-content:center; margin-top:16px; }
+  .stats-row { display:grid; grid-template-columns:110px 1fr 1fr 190px; gap:10px; margin-bottom:10px; }
+  .rich-box { background:#fff; border-radius:8px; }
+  .rich-box .ql-toolbar { border-color:var(--line); border-radius:8px 8px 0 0; direction:ltr; text-align:left; }
+  .rich-box .ql-container { border-color:var(--line); border-radius:0 0 8px 8px; font:inherit; min-height:160px; }
+  .rich-box.rtl .ql-editor { direction:rtl; text-align:right; }
+  .rich-box.rtl .ql-editor.ql-blank::before { right:15px; left:auto; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns:1fr; } .hide-sm { display:none; } .stats-row { grid-template-columns:1fr 1fr; } }
 </style>
+<?php if ($view === 'edit'): ?>
+<link rel="stylesheet" href="<?= e($site) ?>/admin/vendor/quill/quill.snow.css">
+<?php endif; ?>
 </head>
 <body>
 <?php if ($admin): ?>
 <header>
   <div class="wrap">
-    <strong>Grid-tik</strong><span>Admin</span>
+    <strong>Grid-Teck</strong><span>Admin</span>
     <nav>
       <a href="<?= e($self) ?>">Products</a>
+      <a href="<?= e($self) ?>?messages=1">Messages<?php if ($unread): ?> <span class="count"><?= $unread ?></span><?php endif; ?></a>
+      <a href="<?= e($self) ?>?content=1">Site content</a>
       <a href="<?= e($self) ?>?account=1">Account</a>
       <a href="<?= e($siteRoot) ?>" target="_blank" rel="noopener">View site ↗</a>
       <form method="post" style="margin:0">
@@ -351,7 +426,7 @@ function field_value(?array $product, string $key): string
 
 <?php elseif ($view === 'login'): ?>
   <div class="card narrow">
-    <h1>Grid-tik Admin</h1>
+    <h1>Grid-Teck Admin</h1>
     <form method="post">
       <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
       <div class="field"><label>Username</label><input type="text" name="username" required autofocus autocomplete="username"></div>
@@ -432,9 +507,9 @@ function field_value(?array $product, string $key): string
         <div class="field" dir="rtl"><label>الشعار المختصر (عربي)</label><input type="text" name="short_ar" value="<?= e(field_value($product, 'short_ar')) ?>"></div>
         <div class="field"><label>Category (English)</label><input type="text" name="category_en" value="<?= e(field_value($product, 'category_en')) ?>"></div>
         <div class="field" dir="rtl"><label>الفئة (عربي)</label><input type="text" name="category_ar" value="<?= e(field_value($product, 'category_ar')) ?>"></div>
-        <div class="field"><label>Description (English)</label><textarea name="description_en"><?= e(field_value($product, 'description_en')) ?></textarea></div>
-        <div class="field" dir="rtl"><label>الوصف (عربي)</label><textarea name="description_ar"><?= e(field_value($product, 'description_ar')) ?></textarea></div>
       </div>
+      <div class="field"><label>Description (English)</label><textarea name="description_en" class="rich" placeholder="Describe the product…"><?= e(sanitize_html(field_value($product, 'description_en'))) ?></textarea></div>
+      <div class="field" dir="rtl"><label>الوصف (عربي)</label><textarea name="description_ar" class="rich" data-rtl="1" placeholder="اكتب وصف المنتج…"><?= e(sanitize_html(field_value($product, 'description_ar'))) ?></textarea></div>
       <div class="field">
         <label>Key capabilities <span class="hint">one per line, written as <code>English | العربية</code></span></label>
         <textarea name="features" placeholder="Fleet management | إدارة الأساطيل"><?= e($features) ?></textarea>
@@ -497,7 +572,153 @@ function field_value(?array $product, string $key): string
       <?php endif; ?>
     </div>
   </form>
+
+<?php elseif ($view === 'messages'):
+  $perPage = 30;
+  $total = (int) db()->query('SELECT COUNT(*) FROM messages')->fetchColumn();
+  $pages = max(1, (int) ceil($total / $perPage));
+  $page = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
+  $stmt = db()->prepare('SELECT * FROM messages ORDER BY id DESC LIMIT ? OFFSET ?');
+  $stmt->execute([$perPage, ($page - 1) * $perPage]);
+  $messages = $stmt->fetchAll(); ?>
+  <h1>Messages (<?= $total ?><?= $unread ? ", $unread unread" : '' ?>)</h1>
+  <?php if (!$messages): ?>
+    <div class="card">No messages yet. Submissions from the website's contact form appear here.</div>
+  <?php else: ?>
+  <table>
+    <thead><tr><th>Received (UTC)</th><th>From</th><th class="hide-sm">Service</th><th class="hide-sm">Message</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($messages as $m): ?>
+      <tr class="<?= $m['is_read'] ? '' : 'unread' ?>">
+        <td><?= e(substr($m['created_at'], 0, 16)) ?></td>
+        <td><?= e($m['name']) ?><br><span class="excerpt"><?= e($m['email']) ?></span></td>
+        <td class="hide-sm"><?= e($m['service']) ?></td>
+        <td class="hide-sm excerpt"><?= e(mb_strimwidth(preg_replace('/\s+/u', ' ', $m['message']) ?? '', 0, 90, '…')) ?></td>
+        <td><a class="btn small secondary" href="<?= e($self) ?>?message=<?= (int) $m['id'] ?>">Open</a></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php if ($pages > 1): ?>
+    <div class="pager">
+      <?php if ($page > 1): ?><a class="btn small secondary" href="<?= e($self) ?>?messages=1&amp;page=<?= $page - 1 ?>">← Newer</a><?php endif; ?>
+      <span class="hint">Page <?= $page ?> of <?= $pages ?></span>
+      <?php if ($page < $pages): ?><a class="btn small secondary" href="<?= e($self) ?>?messages=1&amp;page=<?= $page + 1 ?>">Older →</a><?php endif; ?>
+    </div>
+  <?php endif; ?>
+  <?php endif; ?>
+
+<?php elseif ($view === 'message'):
+  $stmt = db()->prepare('SELECT * FROM messages WHERE id = ?');
+  $stmt->execute([(int) $_GET['message']]);
+  $m = $stmt->fetch();
+  if (!$m) { flash('That message no longer exists.', 'error'); redirect('messages=1'); }
+  $reply = 'mailto:' . rawurlencode($m['email']) . '?subject=' . rawurlencode('Re: Your inquiry to Grid-Teck'); ?>
+  <h1>Message from <?= e($m['name']) ?></h1>
+  <div class="card">
+    <dl class="meta">
+      <dt>Received</dt><dd><?= e($m['created_at']) ?> UTC</dd>
+      <dt>Name</dt><dd><?= e($m['name']) ?></dd>
+      <dt>Email</dt><dd><a href="<?= e($reply) ?>"><?= e($m['email']) ?></a></dd>
+      <dt>Company</dt><dd><?= e($m['company'] !== '' ? $m['company'] : '—') ?></dd>
+      <dt>Service</dt><dd><?= e($m['service']) ?></dd>
+      <dt>Site language</dt><dd><?= $m['language'] === 'ar' ? 'Arabic' : 'English' ?></dd>
+    </dl>
+    <pre class="msg-body" dir="auto"><?= e($m['message']) ?></pre>
+  </div>
+  <div class="actions" style="margin-top:16px">
+    <a class="btn" href="<?= e($reply) ?>">Reply by email</a>
+    <form method="post">
+      <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+      <input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
+      <button class="btn secondary" name="action" value="mark_unread">Mark as unread</button>
+    </form>
+    <form method="post" onsubmit="return confirm('Delete this message? This cannot be undone.')">
+      <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+      <input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
+      <button class="btn danger" name="action" value="delete_message">Delete</button>
+    </form>
+    <a class="btn secondary" href="<?= e($self) ?>?messages=1">Back to messages</a>
+  </div>
+
+<?php elseif ($view === 'content'):
+  $s = settings();
+  $val = fn (string $k) => (string) ($_POST[$k] ?? $s[$k] ?? '');
+  $statRows = isset($_POST['stats']) ? array_values(array_map(fn ($r) => ['value' => $r['value'] ?? '', 'label' => [$r['label_en'] ?? '', $r['label_ar'] ?? ''], 'icon' => $r['icon'] ?? ''], (array) $_POST['stats'])) : stats_rows();
+  $slots = min(8, max(4, count($statRows) + 2)); ?>
+  <h1>Site content</h1>
+  <form method="post">
+    <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+
+    <div class="card">
+      <h2 style="margin-top:0">Contact page</h2>
+      <p class="hint">Shown beside the contact form. Leave email or phone empty to hide that line.</p>
+      <div class="grid2">
+        <div class="field"><label>Heading (English)</label><input type="text" name="contact_heading_en" value="<?= e($val('contact_heading_en')) ?>"></div>
+        <div class="field" dir="rtl"><label>العنوان (عربي)</label><input type="text" name="contact_heading_ar" value="<?= e($val('contact_heading_ar')) ?>"></div>
+        <div class="field"><label>Intro text (English)</label><textarea name="contact_intro_en"><?= e($val('contact_intro_en')) ?></textarea></div>
+        <div class="field" dir="rtl"><label>النص التعريفي (عربي)</label><textarea name="contact_intro_ar"><?= e($val('contact_intro_ar')) ?></textarea></div>
+        <div class="field"><label>Email</label><input type="email" name="contact_email" value="<?= e($val('contact_email')) ?>" placeholder="info@example.com"></div>
+        <div class="field"><label>Phone</label><input type="text" name="contact_phone" dir="ltr" value="<?= e($val('contact_phone')) ?>" placeholder="+962 6 000 0000"></div>
+        <div class="field"><label>Location (English)</label><input type="text" name="contact_location_en" value="<?= e($val('contact_location_en')) ?>"></div>
+        <div class="field" dir="rtl"><label>الموقع (عربي)</label><input type="text" name="contact_location_ar" value="<?= e($val('contact_location_ar')) ?>"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2 style="margin-top:0">Home page stats</h2>
+      <p class="hint">The figures bar on the home page, in this order. Clear a row's figure to hide it; clear all to hide the bar.</p>
+      <div class="stats-row hide-sm"><label>Figure</label><label>Label (English)</label><label dir="rtl">التسمية (عربي)</label><label>Icon</label></div>
+      <?php for ($i = 0; $i < $slots; $i++): $r = $statRows[$i] ?? ['value' => '', 'label' => ['', ''], 'icon' => 'projects']; ?>
+        <div class="stats-row">
+          <input type="text" name="stats[<?= $i ?>][value]" value="<?= e((string) $r['value']) ?>" placeholder="e.g. 500+" aria-label="Figure">
+          <input type="text" name="stats[<?= $i ?>][label_en]" value="<?= e((string) ($r['label'][0] ?? '')) ?>" placeholder="Projects Delivered" aria-label="Label (English)">
+          <input type="text" name="stats[<?= $i ?>][label_ar]" dir="rtl" value="<?= e((string) ($r['label'][1] ?? '')) ?>" placeholder="مشروع منجز" aria-label="Label (Arabic)">
+          <select name="stats[<?= $i ?>][icon]" aria-label="Icon"><?php foreach (STAT_ICONS as $key => $label): ?>
+            <option value="<?= e($key) ?>" <?= $key === $r['icon'] ? 'selected' : '' ?>><?= e($label) ?></option>
+          <?php endforeach; ?></select>
+        </div>
+      <?php endfor; ?>
+    </div>
+
+    <div class="actions" style="margin-top:20px">
+      <button class="btn" name="action" value="save_content">Save content</button>
+      <a class="btn secondary" href="<?= e($siteRoot) ?>" target="_blank" rel="noopener">View site ↗</a>
+    </div>
+  </form>
 <?php endif; ?>
 </div>
+<?php if ($view === 'edit'): ?>
+<script src="<?= e($site) ?>/admin/vendor/quill/quill.js"></script>
+<script>
+  // Rich text for product descriptions. Without the script the plain textareas still work.
+  if (window.Quill) {
+    document.querySelectorAll('textarea.rich').forEach(function (area) {
+      var box = document.createElement('div');
+      box.className = 'rich-box' + (area.dataset.rtl ? ' rtl' : '');
+      var editor = document.createElement('div');
+      box.appendChild(editor);
+      area.after(box);
+      area.hidden = true;
+      var quill = new Quill(editor, {
+        theme: 'snow',
+        placeholder: area.placeholder,
+        modules: { toolbar: [
+          [{ header: [2, 3, false] }],
+          ['bold', 'italic', 'underline', 'strike'],
+          [{ list: 'ordered' }, { list: 'bullet' }],
+          ['blockquote', 'link'],
+          ['clean']
+        ] }
+      });
+      // The textarea holds server-sanitized HTML.
+      quill.clipboard.dangerouslyPasteHTML(area.value, 'silent');
+      area.form.addEventListener('submit', function () {
+        area.value = quill.getText().trim() === '' ? '' : quill.getSemanticHTML();
+      });
+    });
+  }
+</script>
+<?php endif; ?>
 </body>
 </html>

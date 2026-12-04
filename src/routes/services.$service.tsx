@@ -22,7 +22,7 @@ export const Route = createFileRoute("/services/$service")({
     const service = services.find((item) => item.slug === loaderData?.slug);
     return metadata(
       service?.name[0] ?? "Service unavailable",
-      service?.detail[0] ?? "Explore Grid-tik technology services.",
+      service?.detail[0] ?? "Explore Grid-Teck technology services.",
     );
   },
   component: ServicePage,

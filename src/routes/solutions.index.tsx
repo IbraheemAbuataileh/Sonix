@@ -7,7 +7,7 @@ export const Route = createFileRoute("/solutions/")({
   head: () =>
     metadata(
       "Our Products",
-      "Explore Grid-tik business solutions for ERP, workforce, safety, transportation, education, finance, HR and procurement.",
+      "Explore Grid-Teck business solutions for ERP, workforce, safety, transportation, education, finance, HR and procurement.",
     ),
   component: Solutions,
 });
@@ -17,7 +17,7 @@ function Solutions() {
     <>
       <PageHero
         eyebrow={["OUR PRODUCTS", "منتجاتنا"]}
-        title={["Grid-tik Products. Built for your business.", "منتجات جريد-تك. مصممة لأعمالك."]}
+        title={["Grid-Teck Products. Built for your business.", "منتجات جريد-تك. مصممة لأعمالك."]}
         description={[
           "From connected enterprise operations to focused business workflows, discover the right foundation for your organization.",
           "من عمليات المؤسسات المترابطة إلى مسارات الأعمال المتخصصة، اكتشف الأساس المناسب لمؤسستك.",
@@ -25,7 +25,7 @@ function Solutions() {
         art={{
           src: media.ecosystem,
           alt: [
-            "Illustrative Grid-tik platform connecting analytics, APIs, data and security",
+            "Illustrative Grid-Teck platform connecting analytics, APIs, data and security",
             "تصور توضيحي لمنصة جريد-تك تربط التحليلات وواجهات البرمجة والبيانات والأمان",
           ],
         }}

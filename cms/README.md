@@ -1,10 +1,16 @@
-# Grid-tik CMS
+# Grid-Teck CMS
 
-A small PHP + SQLite admin for the website's products. No Composer, no framework.
-Requires PHP 8.1+ with `pdo_sqlite`, `fileinfo` and `mbstring` (standard on shared hosting).
+A small PHP + SQLite admin for the website's products, contact form messages and editable
+site content. No Composer, no framework.
+Requires PHP 8.1+ with `pdo_sqlite`, `fileinfo`, `mbstring` and `dom` (standard on shared hosting).
 
-- `admin/` — the admin panel (add, edit, hide, delete products; main photo; gallery photos)
-- `api.php` — read-only JSON the website loads products from
+- `admin/` — the admin panel:
+  - **Products**: add, edit, hide, delete; rich-text descriptions; main photo; gallery photos
+  - **Messages**: contact form submissions (unread count in the menu, reply by email, delete)
+  - **Site content**: contact page heading, intro, email, phone, location; home page stats
+- `admin/vendor/quill/` — the [Quill](https://quilljs.com) rich-text editor (BSD-3-Clause), self-hosted
+- `api.php` — JSON the website loads products and site content from, and posts contact messages to
+  (JSON only, with a hidden honeypot field and a limit of 5 messages per 10 minutes per visitor)
 - `data/` — the SQLite database (`sonex.sqlite`), created and seeded on first request
 - `uploads/` — uploaded photos
 

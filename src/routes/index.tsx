@@ -28,7 +28,7 @@ export const Route = createFileRoute("/")({
   head: () =>
     metadata(
       "Engineering Digital Solutions for Businesses",
-      "Technology with purpose. Grid-tik brings business knowledge, software engineering, and intelligent technologies together to help organizations build better ways of working.",
+      "Technology with purpose. Grid-Teck brings business knowledge, software engineering, and intelligent technologies together to help organizations build better ways of working.",
     ),
   component: Home,
 });
@@ -122,7 +122,7 @@ function Home() {
         <div className="container hero-inner">
           <div className="hero-copy">
             <span className="eyebrow">
-              {t(["GRID-TIK — TECHNOLOGY SOLUTIONS", "جريد-تك — حلول تقنية"])}
+              {t(["GRID-TECK — TECHNOLOGY SOLUTIONS", "جريد-تك — حلول تقنية"])}
             </span>
             <h1>
               {t(["Engineering Digital Solutions", "نهندس حلولاً رقمية"])}{" "}
@@ -186,7 +186,7 @@ function Home() {
         <div className="container why-layout">
           <Reveal className="why-intro">
             <SectionHeading
-              eyebrow={["WHY GRID-TIK", "لماذا جريد-تك"]}
+              eyebrow={["WHY GRID-TECK", "لماذا جريد-تك"]}
               title={[
                 "Technology Is Our Tool. Business Impact Is Our Goal.",
                 "التكنولوجيا أداتنا. وأثر الأعمال هدفنا.",
@@ -199,7 +199,7 @@ function Home() {
             <HeroVideo
               src={media.whyVideo}
               label={[
-                "Illustrative animation of a Grid-tik platform connecting analytics, apps, cloud and security",
+                "Illustrative animation of a Grid-Teck platform connecting analytics, apps, cloud and security",
                 "رسم متحرك توضيحي لمنصة جريد-تك تربط التحليلات والتطبيقات والسحابة والأمان",
               ]}
               width={1920}

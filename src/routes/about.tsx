@@ -22,7 +22,7 @@ export const Route = createFileRoute("/about")({
   head: () =>
     metadata(
       "About Us",
-      "Grid-tik is a software development and business solutions company based in Amman, Jordan, building technology with a clear business purpose.",
+      "Grid-Teck is a software development and business solutions company based in Amman, Jordan, building technology with a clear business purpose.",
     ),
   component: About,
 });
@@ -147,7 +147,7 @@ function About() {
       <section className="section">
         <div className="container split">
           <Reveal>
-            <span className="eyebrow">{t(["ABOUT GRID-TIK", "عن جريد-تك"])}</span>
+            <span className="eyebrow">{t(["ABOUT GRID-TECK", "عن جريد-تك"])}</span>
             <h2 className="split-title">
               {t([
                 "Turning Business Challenges into Digital Solutions.",
@@ -157,7 +157,7 @@ function About() {
             <Paragraphs
               items={[
                 [
-                  "Grid-tik is a software development and business solutions company based in Amman, Jordan. We specialize in designing, developing, and delivering technology solutions that help businesses improve their operations, manage resources, and adapt to an increasingly digital world.",
+                  "Grid-Teck is a software development and business solutions company based in Amman, Jordan. We specialize in designing, developing, and delivering technology solutions that help businesses improve their operations, manage resources, and adapt to an increasingly digital world.",
                   "جريد-تك شركة لتطوير البرمجيات وحلول الأعمال مقرها عمّان، الأردن. نتخصص في تصميم وتطوير وتقديم حلول تقنية تساعد الشركات على تحسين عملياتها وإدارة مواردها والتكيف مع عالم يزداد رقمنة.",
                 ],
                 [
@@ -175,7 +175,7 @@ function About() {
             <HeroVideo
               src={media.whyVideo}
               label={[
-                "Illustrative animation of a Grid-tik platform connecting analytics, apps, cloud and security",
+                "Illustrative animation of a Grid-Teck platform connecting analytics, apps, cloud and security",
                 "رسم متحرك توضيحي لمنصة جريد-تك تربط التحليلات والتطبيقات والسحابة والأمان",
               ]}
               width={1920}
@@ -198,7 +198,7 @@ function About() {
             </h2>
             <p className="prose">
               {t([
-                "At Grid-tik, we believe that effective technology starts with understanding how businesses operate.",
+                "At Grid-Teck, we believe that effective technology starts with understanding how businesses operate.",
                 "في جريد-تك، نؤمن بأن التقنية الفعالة تبدأ بفهم طريقة عمل الأعمال.",
               ])}
             </p>
@@ -349,7 +349,7 @@ function About() {
             ]}
           />
           <p className="commitment-tagline">
-            {t(["Grid-tik. Technology with Purpose.", "جريد-تك. تكنولوجيا هادفة."])}
+            {t(["Grid-Teck. Technology with Purpose.", "جريد-تك. تكنولوجيا هادفة."])}
           </p>
         </Reveal>
       </section>
