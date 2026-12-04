@@ -1,4 +1,4 @@
-# Grid-tik static site on Apache shared hosting.
+# Grid-Teck static site on Apache shared hosting.
 Options -Indexes
 DirectoryIndex index.html index.php
 
